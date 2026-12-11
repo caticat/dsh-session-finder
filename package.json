@@ -1,0 +1,60 @@
+{
+  "name": "@local/dsh-session-finder",
+  "version": "1.0.0",
+  "description": "Quick session finder overlay for DeepSeek Harness with a persistent include-archived toggle, multi-term space search, updated-time display, and optional Ctrl+K takeover.",
+  "license": "MIT",
+  "author": "caticat",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/caticat/dsh-session-finder.git"
+  },
+  "homepage": "https://github.com/caticat/dsh-session-finder#readme",
+  "bugs": {
+    "url": "https://github.com/caticat/dsh-session-finder/issues"
+  },
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "session-finder",
+    "archived-sessions",
+    "search"
+  ],
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE",
+    "README.md",
+    "README.zh.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-shortcuts",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

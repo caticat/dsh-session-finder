@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session finder",
+    "description": "Quick session search overlay with a persistent \"Archived\" toggle inside the search bar (Alt+A / Option+A). Press Ctrl+Shift+K (Cmd+Shift+K on macOS) or click the search icon beside New Session to open. Supports space-separated multi-term matching across titles, workspaces, session IDs, and message text, relevance + recency ranking with last-updated time, one-click unarchive-and-open for archived rows, and on Desktop an optional footer toggle to bind or restore Ctrl+K."
+  }
+}
