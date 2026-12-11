@@ -4,6 +4,8 @@ English | [中文](README.zh.md)
 
 A quick session search overlay plugin for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) with a persistent VSCode-style **Archived** toggle right inside the search box.
 
+![Session finder overlay showing multi-term search and inline archived toggle](assets/screenshot-1.png)
+
 ## Features
 
 - **Inline "Archived" binary toggle (`Alt+A` / `⌥A`)**: Decoupled from the sidebar's view filter. Toggle it at any time to immediately refresh current search results (including with a query already typed). The toggle state persists in `localStorage` across searches and restarts.

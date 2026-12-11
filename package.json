@@ -37,6 +37,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "assets",
+    "screenshots.json",
     "LICENSE",
     "README.md",
     "README.zh.md"

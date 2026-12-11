@@ -4,6 +4,8 @@
 
 为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的快捷会话搜索浮层插件，在搜索框内置类 VSCode 的**「含已归档」**二态切换按钮。
 
+![会话快搜浮层：支持空格多词高亮与内置「含已归档」切换按钮](assets/screenshot-1.png)
+
 ## 核心特性
 
 - **搜索框内嵌「含已归档」二态开关（`Alt+A` / macOS `⌥A`）**：与侧栏视图选项解耦；输入关键词后点击按钮立即刷新当前搜索结果，开关状态持久化保存（重启 DSH 后保留上次选择）。
