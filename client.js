@@ -38,9 +38,9 @@ window.__ModuleLoader__.load({
         'row.restoring': '恢复中…',
         'row.noUnarchiveAccess': '当前无权限取消归档此会话',
         'row.restoreError': '取消归档失败：{msg}',
-        'time.now': '刚刚',
-        'time.minutes': '{n}分钟前',
-        'time.hours': '{n}小时前',
+        'time.now': '刚刚 · {hm}',
+        'time.minutes': '{n}分钟前 · {hm}',
+        'time.today': '今天 {hm}',
         'time.yesterday': '昨天 {hm}',
         'time.updatedTitle': '最后更新：{full}',
         'hint.navigate': '选择',
@@ -78,9 +78,9 @@ window.__ModuleLoader__.load({
         'row.restoring': 'Restoring…',
         'row.noUnarchiveAccess': 'You do not have permission to unarchive this session',
         'row.restoreError': 'Failed to unarchive: {msg}',
-        'time.now': 'just now',
-        'time.minutes': '{n}m ago',
-        'time.hours': '{n}h ago',
+        'time.now': 'just now · {hm}',
+        'time.minutes': '{n}m ago · {hm}',
+        'time.today': 'Today {hm}',
         'time.yesterday': 'Yesterday {hm}',
         'time.updatedTitle': 'Last updated: {full}',
         'hint.navigate': 'Move',
@@ -113,7 +113,7 @@ window.__ModuleLoader__.load({
 .dsf-panel {
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
-  width: min(580px, 100%);
+  width: min(600px, 100%);
   max-height: min(520px, calc(100dvh - 140px));
   display: flex;
   flex-direction: column;
@@ -407,26 +407,25 @@ window.__ModuleLoader__.load({
   font-variant-numeric: tabular-nums;
 }
 
+/* Show "Unarchive & open" chip only on active/hovered/restoring archived rows to avoid visual clutter */
 .dsf-row-hint {
-  display: inline-flex;
+  display: none;
   align-items: center;
   gap: 4px;
   height: 22px;
   padding: 0 7px;
   border-radius: 6px;
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  background: transparent;
-  color: var(--dsw-alias-label-secondary);
+  border: 0.5px solid var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary, color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent));
+  color: var(--dsw-alias-state-business-primary);
   font-size: 11.5px;
   white-space: nowrap;
-  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
 }
 
 .dsf-row:hover .dsf-row-hint,
-.dsf-row[data-active='true'] .dsf-row-hint {
-  border-color: var(--dsw-alias-state-business-primary);
-  background: var(--dsw-alias-state-business-tertiary, color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent));
-  color: var(--dsw-alias-state-business-primary);
+.dsf-row[data-active='true'] .dsf-row-hint,
+.dsf-row[data-restoring='true'] .dsf-row-hint {
+  display: inline-flex;
 }
 
 .dsf-empty-btn {
@@ -599,7 +598,12 @@ window.__ModuleLoader__.load({
 
     function sanitizeQuery(value) {
       const clean = value.replaceAll('\0', '');
-      return clean.length <= SEARCH_QUERY_MAX ? clean : clean.slice(0, SEARCH_QUERY_MAX);
+      if (clean.length <= SEARCH_QUERY_MAX) return clean;
+      let end = SEARCH_QUERY_MAX;
+      const last = clean.charCodeAt(end - 1);
+      const next = clean.charCodeAt(end);
+      if (last >= 0xD800 && last <= 0xDBFF && next >= 0xDC00 && next <= 0xDFFF) end -= 1;
+      return clean.slice(0, end);
     }
 
     function tokenizeQuery(normalizedQuery) {
@@ -637,55 +641,64 @@ window.__ModuleLoader__.load({
       if (!ts || !Number.isFinite(ts)) return { short: '', full: '' };
       const d = new Date(ts);
       if (Number.isNaN(d.getTime())) return { short: '', full: '' };
-      const full = formatFullDateTime(ts);
+      const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      const full = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`;
       const diffMs = nowMs - ts;
       if (diffMs >= 0 && diffMs < 60_000) {
-        return { short: t('time.now'), full };
+        return { short: t('time.now', { hm }), full };
       }
       if (diffMs >= 0 && diffMs < 3_600_000) {
-        return { short: t('time.minutes', { n: Math.floor(diffMs / 60_000) }), full };
+        return { short: t('time.minutes', { n: Math.floor(diffMs / 60_000), hm }), full };
       }
       const nowDate = new Date(nowMs);
       const sameYear = d.getFullYear() === nowDate.getFullYear();
       const sameDay = sameYear && d.getMonth() === nowDate.getMonth() && d.getDate() === nowDate.getDate();
-      if (diffMs >= 0 && diffMs < 86_400_000 && sameDay) {
-        return { short: t('time.hours', { n: Math.floor(diffMs / 3_600_000) }), full };
+      if (diffMs >= 0 && sameDay) {
+        return { short: t('time.today', { hm }), full };
       }
       const yesterday = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() - 1);
       if (d.getFullYear() === yesterday.getFullYear()
         && d.getMonth() === yesterday.getMonth()
         && d.getDate() === yesterday.getDate()) {
-        return { short: t('time.yesterday', { hm: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` }), full };
+        return { short: t('time.yesterday', { hm }), full };
       }
       if (sameYear) {
-        return { short: `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, full };
+        return { short: `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`, full };
       }
-      return { short: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, full };
+      return { short: full, full };
     }
 
     /**
      * Rank one session against multi-term space-separated query tokens.
-     * Returns null when the session does not match locally, otherwise a numeric score
-     * (lower tier = better relevance; recency breaks ties).
+     * Lower tier = higher relevance; prefix vs middle match in title share the same tier
+     * so task-prefixed titles (e.g. "开发-xxx") are not penalized behind older sessions.
+     *
+     * Tiers:
+     * 0 - exact title match
+     * 1 - all tokens present in title (regardless of prefix/middle position)
+     * 2 - title matches at least one token and title+workspace+id covers all tokens
+     * 3 - workspace covers all tokens
+     * 4 - session id / cross-field workspace+id covers all tokens
      */
     function scoreLocalMatch(titleLower, workspaceLower, idLower, fullLower, tokens) {
       if (tokens.length === 0) return null;
-      const combined = `${titleLower} ${workspaceLower} ${idLower}`;
+      const combined = `${titleLower}\0${workspaceLower}\0${idLower}`;
       for (const tok of tokens) {
         if (!combined.includes(tok)) return null;
       }
       if (titleLower === fullLower) return 0;
-      if (titleLower.startsWith(fullLower)) return 1;
-      if (titleLower.includes(fullLower)) return 2;
-      if (tokens.every(tok => titleLower.includes(tok))) return 3;
-      if (tokens.some(tok => titleLower.includes(tok))) return 4;
-      if (tokens.every(tok => workspaceLower.includes(tok))) return 5;
-      return 6;
+      if (tokens.every(tok => titleLower.includes(tok))) return 1;
+      if (tokens.some(tok => titleLower.includes(tok))) return 2;
+      if (tokens.every(tok => workspaceLower.includes(tok))) return 3;
+      return 4;
     }
 
     function renderHighlighted(text, tokens) {
       if (!text || !tokens || tokens.length === 0) return text;
       const lower = text.toLowerCase();
+      // Guard against rare Unicode case-folding length changes (e.g. 'İ' -> 'i\u0307')
+      // where lower-string offsets would misalign with original text indices.
+      if (lower.length !== text.length) return text;
       const ranges = [];
       for (const tok of tokens) {
         if (!tok) continue;
@@ -816,7 +829,10 @@ window.__ModuleLoader__.load({
         const uiStore = createSimpleStore({
           open: false,
           includeArchived: readIncludeArchived(),
+          query: '',
         });
+
+        let previousFocusEl = null;
 
         const closeDrawerIfOpen = () => {
           const drawer = document.querySelector('[role="dialog"][data-shortcut-modal="sidebar"]');
@@ -829,21 +845,44 @@ window.__ModuleLoader__.load({
         };
 
         const openOverlay = () => {
+          if (uiStore.getSnapshot().open) return;
+          previousFocusEl = document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
           closeDrawerIfOpen();
           uiStore.set(prev => (prev.open ? prev : { ...prev, open: true }));
         };
-        const closeOverlay = () => {
-          uiStore.set(prev => (prev.open ? { ...prev, open: false } : prev));
+
+        const closeOverlay = (restoreFocus, clearQuery) => {
+          const prevFocus = restoreFocus ? previousFocusEl : null;
+          previousFocusEl = null;
+          uiStore.set(prev => ({
+            ...prev,
+            open: false,
+            query: clearQuery ? '' : prev.query,
+          }));
+          if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
+            window.requestAnimationFrame(() => {
+              if (prevFocus.isConnected) prevFocus.focus({ preventScroll: true });
+            });
+          }
         };
+
         const toggleOverlay = () => {
-          if (uiStore.getSnapshot().open) closeOverlay();
+          if (uiStore.getSnapshot().open) closeOverlay(true, false);
           else openOverlay();
         };
+
+        const setQueryState = (nextQuery) => {
+          uiStore.set(prev => (prev.query === nextQuery ? prev : { ...prev, query: nextQuery }));
+        };
+
         const setIncludeArchived = (next) => {
           const value = Boolean(next);
           writeIncludeArchived(value);
           uiStore.set(prev => (prev.includeArchived === value ? prev : { ...prev, includeArchived: value }));
         };
+
         const toggleIncludeArchived = () => {
           setIncludeArchived(!uiStore.getSnapshot().includeArchived);
         };
@@ -944,9 +983,16 @@ window.__ModuleLoader__.load({
           return 'ok';
         }
 
+        // Thin gate component: when closed, subscribes ONLY to uiStore so host
+        // session/status streaming updates never trigger re-renders in the background.
         function SessionFinderOverlay(props) {
-          const { useSessions, useWorkspaces, useSessionStatus, useSessionAccess } = props;
           const ui = useObservable(uiStore);
+          if (!ui.open) return null;
+          return h(SessionFinderModal, { ...props, ui });
+        }
+
+        function SessionFinderModal(props) {
+          const { useSessions, useWorkspaces, useSessionStatus, useSessionAccess, ui } = props;
           const localeSnap = useObservable(ctx.locale);
           const catalog = useObservable(ctx.shortcuts.catalog);
           const shortcutConfig = useObservable(ctx.shortcuts.config);
@@ -956,7 +1002,6 @@ window.__ModuleLoader__.load({
           const archivedSessionIds = useWorkspaces(s => s.archivedSessionIds);
           const statuses = useSessionStatus(s => s);
 
-          const [query, setQuery] = useState('');
           const [activeIndex, setActiveIndex] = useState(0);
           const [restoringId, setRestoringId] = useState(null);
           const [errorMsg, setErrorMsg] = useState(null);
@@ -968,8 +1013,7 @@ window.__ModuleLoader__.load({
           const inputRef = useRef(null);
           const listRef = useRef(null);
           const composingRef = useRef(false);
-          const previousFocusRef = useRef(null);
-          const openEpochRef = useRef(0);
+          const keyboardNavRef = useRef(false);
           const mountedRef = useRef(true);
 
           useEffect(() => {
@@ -977,11 +1021,18 @@ window.__ModuleLoader__.load({
             return () => { mountedRef.current = false; };
           }, []);
 
+          // Refresh relative timestamps every 30s while the modal stays open.
+          useEffect(() => {
+            const id = window.setInterval(() => { setNowMs(Date.now()); }, 30_000);
+            return () => { window.clearInterval(id); };
+          }, []);
+
           const t = useCallback(
             (key, vars) => translate(key, vars),
             [localeSnap?.active, localeSnap?.revision],
           );
 
+          const query = ui.query;
           const normalizedQuery = sanitizeQuery(query).trim();
           const queryTokens = useMemo(() => tokenizeQuery(normalizedQuery), [normalizedQuery]);
           const platform = ctx.shortcuts.platform;
@@ -995,27 +1046,11 @@ window.__ModuleLoader__.load({
             && shortcutConfig.status === 'ready';
 
           const dismissOverlay = useCallback(() => {
-            openEpochRef.current += 1;
-            const prev = previousFocusRef.current;
-            previousFocusRef.current = null;
-            closeOverlay();
-            if (prev && prev.isConnected && typeof prev.focus === 'function') {
-              window.requestAnimationFrame(() => {
-                if (prev.isConnected) prev.focus({ preventScroll: true });
-              });
-            }
+            closeOverlay(true, false);
           }, []);
 
+          // Autofocus and select existing query on mount.
           useEffect(() => {
-            if (!ui.open) return;
-            openEpochRef.current += 1;
-            previousFocusRef.current = document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null;
-            setNowMs(Date.now());
-            setErrorMsg(null);
-            setRestoringId(null);
-            setActiveIndex(0);
             const id = window.requestAnimationFrame(() => {
               const el = inputRef.current;
               if (el) {
@@ -1024,10 +1059,10 @@ window.__ModuleLoader__.load({
               }
             });
             return () => { window.cancelAnimationFrame(id); };
-          }, [ui.open]);
+          }, []);
 
+          // Window-level Escape handler so Esc works even if focus leaves the panel.
           useEffect(() => {
-            if (!ui.open) return;
             const onWinKeyDown = (e) => {
               if (e.isComposing || composingRef.current || e.keyCode === 229) return;
               if (e.key === 'Escape') {
@@ -1038,18 +1073,17 @@ window.__ModuleLoader__.load({
             };
             window.addEventListener('keydown', onWinKeyDown, true);
             return () => { window.removeEventListener('keydown', onWinKeyDown, true); };
-          }, [ui.open, dismissOverlay]);
+          }, [dismissOverlay]);
 
+          // Reset highlight and scroll to top when archive filter toggles.
           useEffect(() => {
-            if (!ui.open) return;
             setActiveIndex(0);
             if (listRef.current) listRef.current.scrollTop = 0;
-          }, [ui.includeArchived, ui.open]);
+          }, [ui.includeArchived]);
 
-          // Debounced Host full-text search while open and query non-empty.
-          // When space-separated multi-term query has 2-4 terms, also intersect per-term hits if phrase search returns empty.
+          // Debounced Host full-text search while query is non-empty.
           useEffect(() => {
-            if (!ui.open || normalizedQuery === '') {
+            if (normalizedQuery === '') {
               setRemote({ query: '', status: 'idle', items: [], hasMore: false });
               return;
             }
@@ -1064,7 +1098,6 @@ window.__ModuleLoader__.load({
                   return;
                 }
                 const phraseItems = phraseRes.value.items || [];
-                // Single-term query or phrase already found hits: use directly.
                 if (queryTokens.length <= 1 || phraseItems.length > 0 || queryTokens.length > 4) {
                   setRemote({
                     query: normalizedQuery,
@@ -1074,7 +1107,7 @@ window.__ModuleLoader__.load({
                   });
                   return;
                 }
-                // Multi-term space-separated fallback: intersect sessions that contain every term in messages.
+                // Multi-term space-separated fallback: intersect sessions containing every term.
                 const termResults = await Promise.all(
                   queryTokens.map(tok => ctx.sessions.search(tok, controller.signal).catch(() => null)),
                 );
@@ -1084,11 +1117,16 @@ window.__ModuleLoader__.load({
                   setRemote({ query: normalizedQuery, status: 'ready', items: [], hasMore: false });
                   return;
                 }
-                const sets = lists.map(l => new Map(l.map(item => [item.sessionId, item])));
+                // Iterate from the smallest result list for faster intersection.
+                const maps = lists.map(l => new Map(l.map(item => [item.sessionId, item])));
+                let smallestIdx = 0;
+                for (let i = 1; i < lists.length; i++) {
+                  if (lists[i].length < lists[smallestIdx].length) smallestIdx = i;
+                }
                 const intersected = [];
-                for (const item of lists[0]) {
-                  if (sets.every(m => m.has(item.sessionId))) {
-                    intersected.push(item);
+                for (const item of lists[smallestIdx]) {
+                  if (maps.every(m => m.has(item.sessionId))) {
+                    intersected.push(maps[0].get(item.sessionId) || item);
                   }
                 }
                 const anyMore = termResults.some(r => r && r.ok && Boolean(r.value.hasMore));
@@ -1108,7 +1146,7 @@ window.__ModuleLoader__.load({
               window.clearTimeout(timer);
               controller.abort();
             };
-          }, [ui.open, normalizedQuery, queryTokens]);
+          }, [normalizedQuery, queryTokens]);
 
           const archivedSet = useMemo(() => new Set(archivedSessionIds || []), [archivedSessionIds]);
 
@@ -1123,11 +1161,32 @@ window.__ModuleLoader__.load({
             return map;
           }, [workspaces]);
 
+          // Precompute lowercased searchable fields once per list/workspace change rather than per keystroke.
+          const indexedSessions = useMemo(() => {
+            const byId = list.byId || {};
+            const ids = list.ids || [];
+            const rows = [];
+            for (const id of ids) {
+              const s = byId[id];
+              if (!s || s.blank || s.origin === 'subagent') continue;
+              const title = (s.title && s.title.trim()) || '';
+              const workspace = workspaceBySession.get(s.id) || basenameOf(s.cwd) || '';
+              rows.push({
+                s,
+                title,
+                titleLower: title.toLowerCase(),
+                workspace,
+                workspaceLower: workspace.toLowerCase(),
+                idLower: s.id.toLowerCase(),
+              });
+            }
+            return rows;
+          }, [list, workspaceBySession]);
+
           const resultLimit = ctx.sessions.searchResultLimit || DEFAULT_LIMIT;
 
           const { items, hasMore } = useMemo(() => {
             const byId = list.byId || {};
-            const ids = list.ids || [];
             const includeArchived = ui.includeArchived;
 
             const isEligible = (s) => {
@@ -1136,15 +1195,12 @@ window.__ModuleLoader__.load({
               return true;
             };
 
-            const labelOf = (s) => workspaceBySession.get(s.id) || basenameOf(s.cwd) || '';
-            const titleOf = (s) => (s.title && s.title.trim()) || '';
-
-            const buildRow = (s, snippet) => {
+            const buildRow = (s, title, workspace, snippet) => {
               const st = statuses && typeof statuses.get === 'function' ? statuses.get(s.id) : undefined;
               return {
                 id: s.id,
-                title: titleOf(s),
-                workspace: labelOf(s),
+                title,
+                workspace,
                 archived: archivedSet.has(s.id),
                 running: Boolean(st?.running ?? s.running),
                 updatedAt: s.updatedAt || 0,
@@ -1154,13 +1210,16 @@ window.__ModuleLoader__.load({
 
             if (normalizedQuery === '') {
               const recent = [];
-              for (const id of ids) {
-                const s = byId[id];
-                if (isEligible(s)) recent.push(s);
+              for (const entry of indexedSessions) {
+                if (!includeArchived && archivedSet.has(entry.s.id)) continue;
+                recent.push(entry);
               }
-              recent.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0) || (a.id < b.id ? -1 : 1));
+              recent.sort((a, b) => (
+                (b.s.updatedAt || 0) - (a.s.updatedAt || 0)
+                || (a.s.id < b.s.id ? -1 : 1)
+              ));
               return {
-                items: recent.slice(0, 30).map(s => buildRow(s, undefined)),
+                items: recent.slice(0, 30).map(e => buildRow(e.s, e.title, e.workspace, undefined)),
                 hasMore: false,
               };
             }
@@ -1172,46 +1231,60 @@ window.__ModuleLoader__.load({
               if (!snippetById.has(hit.sessionId)) snippetById.set(hit.sessionId, hit.snippet);
             }
 
+            // Tier 0-4: local metadata matches.
+            // Within each tier: Active before Archived, then newest updatedAt first.
             const scoredLocal = [];
-            for (const id of ids) {
-              const s = byId[id];
-              if (!isEligible(s)) continue;
+            for (const entry of indexedSessions) {
+              const archived = archivedSet.has(entry.s.id);
+              if (!includeArchived && archived) continue;
               const score = scoreLocalMatch(
-                titleOf(s).toLowerCase(),
-                labelOf(s).toLowerCase(),
-                s.id.toLowerCase(),
+                entry.titleLower,
+                entry.workspaceLower,
+                entry.idLower,
                 fullLower,
                 queryTokens,
               );
               if (score !== null) {
-                scoredLocal.push({ s, score });
+                scoredLocal.push({ entry, score, archived });
               }
             }
             scoredLocal.sort((a, b) => (
               a.score - b.score
-              || (b.s.updatedAt || 0) - (a.s.updatedAt || 0)
-              || (a.s.id < b.s.id ? -1 : 1)
+              || Number(a.archived) - Number(b.archived)
+              || (b.entry.s.updatedAt || 0) - (a.entry.s.updatedAt || 0)
+              || (a.entry.s.id < b.entry.s.id ? -1 : 1)
             ));
 
             const ordered = [];
             const seen = new Set();
-            const push = (s) => {
-              if (seen.has(s.id)) return;
-              seen.add(s.id);
-              ordered.push(s);
-            };
-            for (const entry of scoredLocal) push(entry.s);
-            for (const hit of currentRemote.items || []) {
-              const s = byId[hit.sessionId];
-              if (isEligible(s)) push(s);
+            for (const { entry } of scoredLocal) {
+              seen.add(entry.s.id);
+              ordered.push({ s: entry.s, title: entry.title, workspace: entry.workspace });
             }
+
+            // Tier 5: remote body-only matches (Active before Archived, preserving backend rank within each group).
+            const remoteActive = [];
+            const remoteArchived = [];
+            for (const hit of currentRemote.items || []) {
+              if (seen.has(hit.sessionId)) continue;
+              const s = byId[hit.sessionId];
+              if (!isEligible(s)) continue;
+              seen.add(s.id);
+              const title = (s.title && s.title.trim()) || '';
+              const workspace = workspaceBySession.get(s.id) || basenameOf(s.cwd) || '';
+              const item = { s, title, workspace };
+              if (archivedSet.has(s.id)) remoteArchived.push(item);
+              else remoteActive.push(item);
+            }
+            for (const item of remoteActive) ordered.push(item);
+            for (const item of remoteArchived) ordered.push(item);
 
             const sliced = ordered.slice(0, resultLimit);
             return {
-              items: sliced.map(s => buildRow(s, snippetById.get(s.id))),
+              items: sliced.map(e => buildRow(e.s, e.title, e.workspace, snippetById.get(e.s.id))),
               hasMore: ordered.length > resultLimit || (Boolean(currentRemote.hasMore) && sliced.length > 0),
             };
-          }, [list, archivedSet, workspaceBySession, statuses, ui.includeArchived, normalizedQuery, queryTokens, remote, resultLimit]);
+          }, [indexedSessions, list, archivedSet, workspaceBySession, statuses, ui.includeArchived, normalizedQuery, queryTokens, remote, resultLimit]);
 
           useEffect(() => {
             setActiveIndex((idx) => {
@@ -1220,13 +1293,15 @@ window.__ModuleLoader__.load({
             });
           }, [items.length]);
 
+          // Scroll active row into view only for keyboard navigation, not pointer hover.
           useEffect(() => {
-            if (!ui.open) return;
+            if (!keyboardNavRef.current) return;
+            keyboardNavRef.current = false;
             const el = listRef.current?.querySelector(`[data-index="${activeIndex}"]`);
             if (el && typeof el.scrollIntoView === 'function') {
               el.scrollIntoView({ block: 'nearest' });
             }
-          }, [activeIndex, ui.open, items.length]);
+          }, [activeIndex, items.length]);
 
           const canUnarchiveSession = useCallback((sessionId) => {
             const access = ctx.get('remoteAccess');
@@ -1243,10 +1318,7 @@ window.__ModuleLoader__.load({
             if (!row || restoringId !== null) return;
             setErrorMsg(null);
             if (!row.archived) {
-              openEpochRef.current += 1;
-              previousFocusRef.current = null;
-              closeOverlay();
-              setQuery('');
+              closeOverlay(false, true);
               ctx.uiWorkspace.openSession(row.id);
               return;
             }
@@ -1254,17 +1326,14 @@ window.__ModuleLoader__.load({
               setErrorMsg(t('row.noUnarchiveAccess'));
               return;
             }
-            const epoch = openEpochRef.current;
             setRestoringId(row.id);
             try {
               await ctx.uiWorkspace.unarchiveSession(row.id);
-              if (!mountedRef.current || openEpochRef.current !== epoch) return;
-              previousFocusRef.current = null;
-              closeOverlay();
-              setQuery('');
+              if (!mountedRef.current) return;
+              closeOverlay(false, true);
               ctx.uiWorkspace.openSession(row.id);
             } catch (err) {
-              if (!mountedRef.current || openEpochRef.current !== epoch) return;
+              if (!mountedRef.current) return;
               setErrorMsg(t('row.restoreError', { msg: err instanceof Error ? err.message : String(err) }));
             } finally {
               if (mountedRef.current) setRestoringId(null);
@@ -1299,12 +1368,18 @@ window.__ModuleLoader__.load({
             }
             if (e.key === 'ArrowDown') {
               e.preventDefault();
-              if (items.length > 0) setActiveIndex(i => (i + 1) % items.length);
+              if (items.length > 0) {
+                keyboardNavRef.current = true;
+                setActiveIndex(i => (i + 1) % items.length);
+              }
               return;
             }
             if (e.key === 'ArrowUp') {
               e.preventDefault();
-              if (items.length > 0) setActiveIndex(i => (i - 1 + items.length) % items.length);
+              if (items.length > 0) {
+                keyboardNavRef.current = true;
+                setActiveIndex(i => (i - 1 + items.length) % items.length);
+              }
               return;
             }
             if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -1333,8 +1408,6 @@ window.__ModuleLoader__.load({
               }
             }
           }, [ctrlKBusy, primaryKLabel, t]);
-
-          if (!ui.open) return null;
 
           const pending = normalizedQuery !== '' && (remote.query !== normalizedQuery || remote.status === 'loading');
           const activeRow = items[activeIndex];
@@ -1382,8 +1455,9 @@ window.__ModuleLoader__.load({
                     onCompositionStart: () => { composingRef.current = true; },
                     onCompositionEnd: () => { composingRef.current = false; },
                     onChange: (e) => {
-                      setQuery(sanitizeQuery(e.target.value));
+                      setQueryState(sanitizeQuery(e.target.value));
                       setActiveIndex(0);
+                      if (listRef.current) listRef.current.scrollTop = 0;
                     },
                   }),
                   query !== '' && h(
@@ -1394,8 +1468,9 @@ window.__ModuleLoader__.load({
                       title: t('search.clear'),
                       'aria-label': t('search.clear'),
                       onClick: () => {
-                        setQuery('');
+                        setQueryState('');
                         setActiveIndex(0);
+                        if (listRef.current) listRef.current.scrollTop = 0;
                         inputRef.current?.focus({ preventScroll: true });
                       },
                     },
@@ -1535,6 +1610,7 @@ window.__ModuleLoader__.load({
               'data-index': index,
               'data-active': String(active),
               'data-archived': String(row.archived),
+              'data-restoring': String(restoring),
               'data-disabled': String(disabled),
               className: 'dsf-row',
               onMouseEnter: onHover,
