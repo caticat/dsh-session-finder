@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-session-finder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Quick session finder overlay for DeepSeek Harness with a persistent include-archived toggle, multi-term space search, updated-time display, and optional Ctrl+K takeover.",
   "license": "MIT",
   "author": "caticat",

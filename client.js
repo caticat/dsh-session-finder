@@ -863,7 +863,7 @@ window.__ModuleLoader__.load({
           }));
           if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
             window.requestAnimationFrame(() => {
-              if (prevFocus.isConnected) prevFocus.focus({ preventScroll: true });
+              if (!uiStore.getSnapshot().open && prevFocus.isConnected) prevFocus.focus({ preventScroll: true });
             });
           }
         };
@@ -1089,6 +1089,10 @@ window.__ModuleLoader__.load({
             }
             const controller = new AbortController();
             setRemote({ query: normalizedQuery, status: 'loading', items: [], hasMore: false });
+            const deadline = window.setTimeout(() => {
+              controller.abort();
+              setRemote({ query: normalizedQuery, status: 'error', items: [], hasMore: false });
+            }, 30_000);
             const timer = window.setTimeout(() => {
               const runSearch = async () => {
                 const phraseRes = await ctx.sessions.search(normalizedQuery, controller.signal);
@@ -1114,7 +1118,7 @@ window.__ModuleLoader__.load({
                 if (controller.signal.aborted) return;
                 const lists = termResults.map(r => (r && r.ok && Array.isArray(r.value.items) ? r.value.items : null));
                 if (lists.some(l => l === null)) {
-                  setRemote({ query: normalizedQuery, status: 'ready', items: [], hasMore: false });
+                  setRemote({ query: normalizedQuery, status: 'error', items: [], hasMore: false });
                   return;
                 }
                 // Iterate from the smallest result list for faster intersection.
@@ -1140,9 +1144,10 @@ window.__ModuleLoader__.load({
               runSearch().catch(() => {
                 if (controller.signal.aborted) return;
                 setRemote({ query: normalizedQuery, status: 'error', items: [], hasMore: false });
-              });
+              }).finally(() => window.clearTimeout(deadline));
             }, SEARCH_DEBOUNCE_MS);
             return () => {
+              window.clearTimeout(deadline);
               window.clearTimeout(timer);
               controller.abort();
             };
@@ -1185,7 +1190,7 @@ window.__ModuleLoader__.load({
 
           const resultLimit = ctx.sessions.searchResultLimit || DEFAULT_LIMIT;
 
-          const { items, hasMore } = useMemo(() => {
+          const { items: ranked, hasMore } = useMemo(() => {
             const byId = list.byId || {};
             const includeArchived = ui.includeArchived;
 
@@ -1196,13 +1201,12 @@ window.__ModuleLoader__.load({
             };
 
             const buildRow = (s, title, workspace, snippet) => {
-              const st = statuses && typeof statuses.get === 'function' ? statuses.get(s.id) : undefined;
               return {
                 id: s.id,
                 title,
                 workspace,
                 archived: archivedSet.has(s.id),
-                running: Boolean(st?.running ?? s.running),
+                running: Boolean(s.running),
                 updatedAt: s.updatedAt || 0,
                 snippet,
               };
@@ -1284,7 +1288,13 @@ window.__ModuleLoader__.load({
               items: sliced.map(e => buildRow(e.s, e.title, e.workspace, snippetById.get(e.s.id))),
               hasMore: ordered.length > resultLimit || (Boolean(currentRemote.hasMore) && sliced.length > 0),
             };
-          }, [indexedSessions, list, archivedSet, workspaceBySession, statuses, ui.includeArchived, normalizedQuery, queryTokens, remote, resultLimit]);
+          }, [indexedSessions, list, archivedSet, workspaceBySession, ui.includeArchived, normalizedQuery, queryTokens, remote, resultLimit]);
+
+          // Status updates only affect badges on visible rows, never search ranking.
+          const items = useMemo(() => ranked.map(row => ({
+            ...row,
+            running: Boolean(statuses?.get?.(row.id)?.running ?? row.running),
+          })), [ranked, statuses]);
 
           useEffect(() => {
             setActiveIndex((idx) => {
