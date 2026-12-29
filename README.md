@@ -1,5 +1,7 @@
 # dsh-session-finder
 
+> **Deprecated**: This plugin has been merged into **[dsh-session-manager](https://github.com/caticat/dsh-session-manager)** (unified session & workspace finder, alphabetical sidebar ordering, permanent deletion, and workspace archive hiding) and will no longer receive updates. Please uninstall `dsh-session-finder` and switch to `github:caticat/dsh-session-manager`.
+
 English | [中文](README.zh.md)
 
 A quick session search overlay plugin for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) with a persistent VSCode-style **Archived** toggle right inside the search box.

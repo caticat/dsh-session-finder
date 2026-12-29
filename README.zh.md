@@ -1,5 +1,7 @@
 # dsh-session-finder（会话快搜）
 
+> **已废弃**：本插件功能已完整整合至 **[dsh-session-manager](https://github.com/caticat/dsh-session-manager)**（集成会话与工作区快搜、侧栏字母排序、永久删除及工作区隐藏归档），后续不再更新。请卸载本插件并迁移至 `github:caticat/dsh-session-manager`。
+
 [English](README.md) | 中文
 
 为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的快捷会话搜索浮层插件，在搜索框内置类 VSCode 的**「含已归档」**二态切换按钮。

@@ -1,7 +1,7 @@
 {
   "name": "@local/dsh-session-finder",
-  "version": "1.0.1",
-  "description": "Quick session finder overlay for DeepSeek Harness with a persistent include-archived toggle, multi-term space search, updated-time display, and optional Ctrl+K takeover.",
+  "version": "1.0.2",
+  "description": "[Deprecated] Merged into dsh-session-manager (https://github.com/caticat/dsh-session-manager). Quick session finder overlay for DeepSeek Harness.",
   "license": "MIT",
   "author": "caticat",
   "repository": {
@@ -22,7 +22,7 @@
     "search"
   ],
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0"
   },
   "type": "module",
   "exports": {
